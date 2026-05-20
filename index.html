@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XO — Tactical Grid</title>
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Share+Tech+Mono&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#07070d;--panel:#0f0f1a;--border:#1e1e30;
+  --x:#ff3c5f;--o:#00e5ff;--gold:#ffd700;--dim:#44445a;--text:#d8d8f0;
+}
+body{
+  background:var(--bg);color:var(--text);font-family:'Share Tech Mono',monospace;
+  min-height:100vh;display:flex;align-items:center;justify-content:center;overflow:hidden;
+}
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:linear-gradient(rgba(0,229,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,.03) 1px,transparent 1px);
+  background-size:40px 40px;pointer-events:none;
+}
+.screen{display:none;flex-direction:column;align-items:center;gap:20px;animation:fadeUp .3s ease forwards;}
+.screen.active{display:flex;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.logo{
+  font-family:'Bebas Neue',sans-serif;font-size:3.8rem;letter-spacing:.2em;line-height:1;
+  background:linear-gradient(120deg,var(--x),var(--o));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.logo-sub{font-size:.65rem;letter-spacing:.25em;color:var(--dim);text-align:center;margin-top:-8px;}
+.btn{
+  padding:12px 36px;background:transparent;border:1px solid var(--border);
+  color:var(--text);font-family:'Share Tech Mono',monospace;font-size:.88rem;
+  letter-spacing:.14em;border-radius:3px;cursor:pointer;transition:all .2s;width:230px;text-align:center;
+}
+.btn:hover{border-color:var(--o);color:var(--o);}
+.btn.primary{border-color:var(--x);color:var(--x);}
+.btn.small{width:auto;padding:8px 20px;font-size:.74rem;}
+.sep{width:180px;height:1px;background:var(--border);}
+.lbl{font-size:.63rem;letter-spacing:.2em;color:var(--dim);}
+.diff-row{display:flex;gap:10px;}
+.diff-btn{
+  padding:9px 16px;background:transparent;border:1px solid var(--border);color:var(--dim);
+  font-family:'Share Tech Mono',monospace;font-size:.76rem;letter-spacing:.1em;border-radius:3px;cursor:pointer;transition:all .2s;
+}
+.diff-btn.active,.diff-btn:hover{border-color:var(--o);color:var(--o);}
+.diff-btn[data-d="hard"].active{border-color:var(--x);color:var(--x);}
+.txt-input{
+  background:var(--panel);border:1px solid var(--border);color:var(--text);
+  font-family:'Share Tech Mono',monospace;font-size:.85rem;padding:10px 14px;
+  border-radius:3px;width:200px;outline:none;transition:border-color .2s;letter-spacing:.1em;
+}
+.txt-input:focus{border-color:var(--o);}
+.txt-input::placeholder{color:var(--dim);}
+.input-row{display:flex;gap:8px;align-items:center;}
+#net-status{
+  font-size:.72rem;letter-spacing:.12em;color:var(--dim);
+  text-align:center;min-height:1.2em;max-width:280px;line-height:1.6;
+}
+#net-status.ok{color:var(--o);}
+#net-status.err{color:var(--x);}
+#net-status.wait{color:var(--gold);}
+#room-code{
+  font-family:'Bebas Neue',sans-serif;font-size:2.6rem;letter-spacing:.35em;
+  color:var(--o);text-shadow:0 0 18px rgba(0,229,255,.5);
+}
+#screen-game{gap:14px;}
+.game-header{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:350px;}
+.mode-lbl{font-size:.63rem;letter-spacing:.16em;color:var(--dim);}
+#status{font-size:.83rem;letter-spacing:.13em;min-height:1.3em;text-align:center;transition:color .3s;color:var(--dim);}
+#status.xt{color:var(--x);}
+#status.ot{color:var(--o);}
+#status.win{color:var(--gold);font-size:.92rem;}
+#status.draw{color:var(--dim);}
+#board{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  gap:5px;background:var(--border);padding:5px;border-radius:5px;
+}
+.cell{
+  width:105px;height:105px;background:var(--panel);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Bebas Neue',sans-serif;font-size:3.5rem;
+  cursor:pointer;border-radius:3px;transition:background .15s,transform .1s;
+}
+.cell:hover:not(.taken){background:#131325;transform:scale(1.04);}
+.cell.taken{cursor:default;}
+.cell.X{color:var(--x);text-shadow:0 0 20px var(--x);}
+.cell.O{color:var(--o);text-shadow:0 0 20px var(--o);}
+.cell.win-cell{animation:pulse .5s ease infinite alternate;}
+@keyframes pulse{from{background:#141428;}to{background:#1f1f3a;}}
+.mark{display:inline-block;animation:pop .18s cubic-bezier(.34,1.56,.64,1) forwards;transform:scale(0);}
+@keyframes pop{to{transform:scale(1);}}
+#score{display:flex;gap:26px;}
+.sc{text-align:center;}
+.sc-lbl{font-size:.63rem;letter-spacing:.1em;color:var(--dim);}
+.sc-val{font-family:'Bebas Neue',sans-serif;font-size:1.65rem;}
+.sc-val.X{color:var(--x);}
+.sc-val.O{color:var(--o);}
+.sc-val.D{color:var(--dim);}
+</style>
+</head>
+<body>
+
+<!-- ── MENU ── -->
+<div id="screen-menu" class="screen active">
+  <div><div class="logo">X &amp; O</div><div class="logo-sub">TACTICAL GRID</div></div>
+  <button class="btn primary" onclick="goVsAI()">VS ARTIFICIAL INTELLIGENCE</button>
+  <button class="btn" onclick="startLocal()">LOCAL — 2 PLAYERS</button>
+  <div class="sep"></div>
+  <button class="btn" onclick="showScreen('screen-online')">ONLINE — CREATE / JOIN</button>
+</div>
+
+<!-- ── DIFFICULTY ── -->
+<div id="screen-diff" class="screen">
+  <div class="logo" style="font-size:2.3rem">DIFFICULTY</div>
+  <div class="lbl" style="text-align:center;margin-bottom:4px">AI LEVEL</div>
+  <div class="diff-row">
+    <button class="diff-btn active" data-d="easy"   onclick="pickDiff(this)">EASY</button>
+    <button class="diff-btn"        data-d="medium" onclick="pickDiff(this)">MEDIUM</button>
+    <button class="diff-btn"        data-d="hard"   onclick="pickDiff(this)">HARD</button>
+  </div>
+  <div class="lbl" id="diff-desc" style="text-align:center">Random — good for beginners</div>
+  <button class="btn primary" onclick="startAI()">START</button>
+  <button class="btn small" onclick="showScreen('screen-menu')">← BACK</button>
+</div>
+
+<!-- ── ONLINE ── -->
+<div id="screen-online" class="screen">
+  <div class="logo" style="font-size:2.3rem">ONLINE</div>
+  <button class="btn primary" onclick="createRoom()">CREATE ROOM</button>
+  <div class="sep"></div>
+  <div class="lbl">JOIN WITH CODE</div>
+  <div class="input-row">
+    <input class="txt-input" id="join-input" placeholder="ENTER CODE" maxlength="20">
+    <button class="btn small" onclick="joinRoom()">JOIN</button>
+  </div>
+  <div id="net-status"></div>
+  <button class="btn small" onclick="cancelOnline()">← BACK</button>
+</div>
+
+<!-- ── WAITING ── -->
+<div id="screen-wait" class="screen">
+  <div class="logo" style="font-size:2rem">WAITING...</div>
+  <div class="lbl">GIVE THIS CODE TO YOUR OPPONENT</div>
+  <div id="room-code">——</div>
+  <div class="lbl" style="color:var(--gold)">Waiting for opponent to connect...</div>
+  <button class="btn small" onclick="cancelOnline()">CANCEL</button>
+</div>
+
+<!-- ── GAME ── -->
+<div id="screen-game" class="screen">
+  <div class="game-header">
+    <span class="mode-lbl" id="mode-lbl">VS AI</span>
+    <button class="btn small" onclick="backMenu()">MENU</button>
+  </div>
+  <div id="status" class="xt">X — YOUR TURN</div>
+  <div id="board">
+    <div class="cell" data-i="0"></div><div class="cell" data-i="1"></div><div class="cell" data-i="2"></div>
+    <div class="cell" data-i="3"></div><div class="cell" data-i="4"></div><div class="cell" data-i="5"></div>
+    <div class="cell" data-i="6"></div><div class="cell" data-i="7"></div><div class="cell" data-i="8"></div>
+  </div>
+  <div id="score">
+    <div class="sc"><div class="sc-lbl" id="lbl-x">PLAYER X</div><div class="sc-val X" id="sx">0</div></div>
+    <div class="sc"><div class="sc-lbl">DRAWS</div><div class="sc-val D" id="sd">0</div></div>
+    <div class="sc"><div class="sc-lbl" id="lbl-o">PLAYER O</div><div class="sc-val O" id="so">0</div></div>
+  </div>
+  <button class="btn" onclick="newRound()">NEW ROUND</button>
+</div>
+
+<script>
+const WINS=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+let board,current,gameOver,mode,aiDiff,myRole;
+let score={X:0,O:0,D:0};
+let peer=null,conn=null;
+
+const cells=document.querySelectorAll('.cell');
+const statusEl=document.getElementById('status');
+
+// ── SCREENS ──
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ── MENU ──
+function goVsAI(){showScreen('screen-diff');}
+function startLocal(){mode='local';initGame();}
+
+// ── DIFFICULTY ──
+let selDiff='easy';
+const dd={easy:'Random — good for beginners',medium:'Blocks wins, takes obvious ones',hard:'Minimax — unbeatable'};
+function pickDiff(el){
+  document.querySelectorAll('.diff-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');selDiff=el.dataset.d;
+  document.getElementById('diff-desc').textContent=dd[selDiff];
+}
+function startAI(){mode='ai';aiDiff=selDiff;initGame();}
+
+// ── GAME INIT ──
+function initGame(){
+  board=Array(9).fill(null);current='X';gameOver=false;
+  cells.forEach(c=>{c.className='cell';c.innerHTML='';});
+  if(mode==='ai'){
+    document.getElementById('mode-lbl').textContent='VS AI — '+aiDiff.toUpperCase();
+    document.getElementById('lbl-x').textContent='YOU (X)';
+    document.getElementById('lbl-o').textContent='AI (O)';
+  } else if(mode==='local'){
+    document.getElementById('mode-lbl').textContent='LOCAL 2P';
+    document.getElementById('lbl-x').textContent='PLAYER X';
+    document.getElementById('lbl-o').textContent='PLAYER O';
+  } else {
+    document.getElementById('mode-lbl').textContent='ONLINE — '+myRole;
+    document.getElementById('lbl-x').textContent=myRole==='X'?'YOU (X)':'OPP (X)';
+    document.getElementById('lbl-o').textContent=myRole==='O'?'YOU (O)':'OPP (O)';
+  }
+  setStatus();showScreen('screen-game');
+}
+
+function newRound(){initGame();}
+function backMenu(){cleanupPeer();score={X:0,O:0,D:0};updateScore();showScreen('screen-menu');}
+
+// ── STATUS ──
+function setStatus(winner,draw){
+  if(winner){
+    statusEl.className='win';
+    if(mode==='ai') statusEl.textContent=winner==='X'?'YOU WIN! 🏆':'AI WINS 🤖';
+    else if(mode==='online') statusEl.textContent=winner===myRole?'YOU WIN! 🏆':'OPPONENT WINS 🏆';
+    else statusEl.textContent='PLAYER '+winner+' WINS! 🏆';
+  } else if(draw){
+    statusEl.className='draw';statusEl.textContent='DRAW — WELL PLAYED';
+  } else {
+    statusEl.className=current==='X'?'xt':'ot';
+    if(mode==='online'){
+      statusEl.textContent=current===myRole?'YOUR TURN ('+current+')':'OPPONENT\'S TURN ('+current+')';
+    } else {
+      statusEl.textContent=current+' — YOUR TURN';
+    }
+  }
+}
+
+// ── CELL CLICK ──
+cells.forEach(cell=>{
+  cell.addEventListener('click',()=>{
+    const i=+cell.dataset.i;
+    if(gameOver||board[i]) return;
+    if(mode==='ai'&&current!=='X') return;
+    if(mode==='online'){
+      if(current!==myRole) return;
+      applyMove(i);
+      if(conn) conn.send({type:'move',index:i});
+      return;
+    }
+    applyMove(i);
+    if(!gameOver&&mode==='ai') setTimeout(doAI,400);
+  });
+});
+
+function applyMove(i){
+  board[i]=current;
+  const cell=cells[i];
+  cell.classList.add('taken',current);
+  const m=document.createElement('span');m.className='mark';m.textContent=current;cell.appendChild(m);
+  const r=checkWin();
+  if(r){
+    gameOver=true;r.line.forEach(j=>cells[j].classList.add('win-cell'));
+    score[r.w]++;updateScore();setStatus(r.w);
+  } else if(board.every(v=>v)){
+    gameOver=true;score.D++;updateScore();setStatus(null,true);
+  } else {
+    current=current==='X'?'O':'X';setStatus();
+  }
+}
+
+function checkWin(){
+  for(const[a,b,c]of WINS)
+    if(board[a]&&board[a]===board[b]&&board[a]===board[c]) return{w:board[a],line:[a,b,c]};
+  return null;
+}
+
+function updateScore(){
+  document.getElementById('sx').textContent=score.X;
+  document.getElementById('so').textContent=score.O;
+  document.getElementById('sd').textContent=score.D;
+}
+
+// ── AI ──
+function doAI(){
+  if(gameOver) return;
+  const i=getMove(aiDiff);if(i!==-1) applyMove(i);
+}
+function getMove(d){
+  const empty=board.map((v,i)=>v===null?i:null).filter(v=>v!==null);
+  if(!empty.length) return -1;
+  if(d==='easy') return empty[Math.floor(Math.random()*empty.length)];
+  if(d==='medium'){
+    for(const i of empty){board[i]='O';if(checkWin()){board[i]=null;return i;}board[i]=null;}
+    for(const i of empty){board[i]='X';if(checkWin()){board[i]=null;return i;}board[i]=null;}
+    return empty[Math.floor(Math.random()*empty.length)];
+  }
+  let best=-99,move=-1;
+  for(const i of empty){
+    board[i]='O';const s=mm(0,false,-99,99);board[i]=null;
+    if(s>best){best=s;move=i;}
+  }
+  return move;
+}
+function mm(depth,isMax,alpha,beta){
+  const r=checkWin();
+  if(r) return r.w==='O'?10-depth:depth-10;
+  if(board.every(v=>v)) return 0;
+  if(isMax){
+    let b=-99;
+    for(let i=0;i<9;i++){if(!board[i]){board[i]='O';b=Math.max(b,mm(depth+1,false,alpha,beta));board[i]=null;alpha=Math.max(alpha,b);if(beta<=alpha)break;}}
+    return b;
+  } else {
+    let b=99;
+    for(let i=0;i<9;i++){if(!board[i]){board[i]='X';b=Math.min(b,mm(depth+1,true,alpha,beta));board[i]=null;beta=Math.min(beta,b);if(beta<=alpha)break;}}
+    return b;
+  }
+}
+
+// ── ONLINE — PeerJS ──
+function setNet(msg,cls=''){
+  const el=document.getElementById('net-status');el.textContent=msg;el.className=cls;
+}
+
+function createRoom(){
+  setNet('Connecting to server...','wait');
+  cleanupPeer();
+  peer=new Peer();
+  peer.on('error',e=>setNet('Error: '+e.type,'err'));
+  peer.on('open',id=>{
+    document.getElementById('room-code').textContent=id;
+    showScreen('screen-wait');
+    peer.on('connection',c=>{
+      conn=c;
+      setupConn();
+      myRole='X';mode='online';
+      conn.on('open',()=>initGame());
+    });
+  });
+}
+
+function joinRoom(){
+  const id=document.getElementById('join-input').value.trim();
+  if(!id){setNet('Enter a code first.','err');return;}
+  setNet('Connecting...','wait');
+  cleanupPeer();
+  peer=new Peer();
+  peer.on('error',e=>setNet('Error: '+e.type,'err'));
+  peer.on('open',()=>{
+    conn=peer.connect(id);
+    setupConn();
+    myRole='O';mode='online';
+    conn.on('open',()=>{setNet('Connected!','ok');initGame();});
+  });
+}
+
+function setupConn(){
+  conn.on('data',data=>{
+    if(data.type==='move') applyMove(data.index);
+  });
+  conn.on('close',()=>{
+    if(mode==='online') setStatus=()=>{};
+    alert('Opponent disconnected.');
+    cleanupPeer();showScreen('screen-menu');
+  });
+}
+
+function cleanupPeer(){
+  if(conn){conn.close();conn=null;}
+  if(peer){peer.destroy();peer=null;}
+  mode=null;myRole=null;
+}
+
+function cancelOnline(){
+  cleanupPeer();
+  document.getElementById('net-status').textContent='';
+  document.getElementById('join-input').value='';
+  showScreen('screen-menu');
+}
+</script>
+</body>
+</html>
